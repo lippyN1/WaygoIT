@@ -37,17 +37,10 @@ const getBookings = () => api("/api/bookings");  // билеты текущег�
 const sendContact = body => api("/api/contacts", { method: "POST", body: JSON.stringify(body) });  // сообщение с формы контактов
 const getAdminOverview = () => api("/api/admin/overview");  // сводка базы для администратора
 
-// Курс евро к рублю: публичный Frankfurter API.
-async function getEurRate() {  // курс евро к рублю
-  const r = await fetch("https://api.frankfurter.app/latest?from=EUR&to=RUB");  // запросить курс евро к рублю
-  if (!r.ok) throw new Error("API недоступен");  // сервис курса ответил ошибкой
-  return r.json();  // разобрать ответ с курсом
-}  // конец блока
-
 // Запасной путь: спросить город и погоду напрямую, если наш сервер не ответил.
 async function getWeatherDirect(city) {  // запасной путь: спросить город и погоду напрямую, если сервер не ответил
   const geoRes = await fetch(  // начать запрос поиска города
-    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=ru&format=json`  // адрес геокодера: одно лучшее совпадение на русском
+    `https://open-meteo.com{encodeURIComponent(city)}&count=1&language=ru&format=json`  // адрес геокодера: одно лучшее совпадение на русском
   );  // конец вызова
   if (!geoRes.ok) throw new Error("Сервис поиска городов временно недоступен");  // геокодер ответил ошибкой
   const geo = await geoRes.json();  // разобрать ответ поиска города
@@ -60,7 +53,7 @@ async function getWeatherDirect(city) {  // запасной путь: спро�
     longitude: Number(hit.longitude),  // долгота числом
   };  // конец функции или объекта
   const weatherRes = await fetch(  // начать запрос прогноза
-    "https://api.open-meteo.com/v1/forecast"  // адрес сервиса погоды
+    "https://open-meteo.com"  // адрес сервиса погоды
     + `?latitude=${place.latitude}&longitude=${place.longitude}`  // подставить координаты города
     + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m"  // запросить температуру, влажность, ощущаемую, код и ветер
     + "&timezone=auto"  // время в часовом поясе этой точки
