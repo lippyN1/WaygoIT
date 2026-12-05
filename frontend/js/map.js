@@ -15,19 +15,19 @@ function fallbackWeatherData(city) {
   const clean = (city || "Санкт-Петербург").trim();
   const key = clean.toLowerCase().replace("ё", "е");
   const presets = {
-    "санкт-петербург": { name: "Санкт-Петербург", country: "Россия", temp: 2, app: -1, wind: 14, hum: 82, code: 3 },
-    "петербург": { name: "Санкт-Петербург", country: "Россия", temp: 2, app: -1, wind: 14, hum: 82, code: 3 },
-    "спб": { name: "Санкт-Петербург", country: "Россия", temp: 2, app: -1, wind: 14, hum: 82, code: 3 },
-    "москва": { name: "Москва", country: "Россия", temp: 1, app: -2, wind: 12, hum: 78, code: 2 },
-    "сочи": { name: "Сочи", country: "Россия", temp: 13, app: 11, wind: 9, hum: 68, code: 1 },
-    "казань": { name: "Казань", country: "Россия", temp: -1, app: -4, wind: 15, hum: 80, code: 3 },
-    "калининград": { name: "Калининград", country: "Россия", temp: 4, app: 1, wind: 16, hum: 84, code: 3 },
-    "екатеринбург": { name: "Екатеринбург", country: "Россия", temp: -3, app: -7, wind: 13, hum: 76, code: 71 },
-    "нижний новгород": { name: "Нижний Новгород", country: "Россия", temp: 0, app: -3, wind: 11, hum: 79, code: 3 },
-    "минск": { name: "Минск", country: "Беларусь", temp: 2, app: -1, wind: 12, hum: 81, code: 3 },
-    "ярославль": { name: "Ярославль", country: "Россия", temp: 0, app: -3, wind: 11, hum: 80, code: 3 },
+    "санкт-петербург": { name: "Санкт-Петербург", country: "Россия", temp: -2, app: -5, wind: 14, hum: 82, code: 3 },
+    "петербург": { name: "Санкт-Петербург", country: "Россия", temp: -2, app: -5, wind: 14, hum: 82, code: 3 },
+    "спб": { name: "Санкт-Петербург", country: "Россия", temp: -2, app: -5, wind: 14, hum: 82, code: 3 },
+    "москва": { name: "Москва", country: "Россия", temp: -3, app: -6, wind: 12, hum: 78, code: 2 },
+    "сочи": { name: "Сочи", country: "Россия", temp: 12, app: 10, wind: 9, hum: 68, code: 1 },
+    "казань": { name: "Казань", country: "Россия", temp: -5, app: -9, wind: 15, hum: 80, code: 71 },
+    "калининград": { name: "Калининград", country: "Россия", temp: 2, app: -1, wind: 16, hum: 84, code: 3 },
+    "екатеринбург": { name: "Екатеринбург", country: "Россия", temp: -8, app: -12, wind: 13, hum: 76, code: 71 },
+    "нижний новгород": { name: "Нижний Новгород", country: "Россия", temp: -4, app: -8, wind: 11, hum: 79, code: 3 },
+    "минск": { name: "Минск", country: "Беларусь", temp: -2, app: -5, wind: 12, hum: 81, code: 3 },
+    "ярославль": { name: "Ярославль", country: "Россия", temp: -4, app: -8, wind: 11, hum: 80, code: 3 },
   };
-  const p = presets[key] || { name: clean, country: "Россия", temp: 3, app: 0, wind: 11, hum: 75, code: 2 };
+  const p = presets[key] || { name: clean, country: "Россия", temp: -1, app: -4, wind: 11, hum: 75, code: 2 };
   return {
     place: { name: p.name, country: p.country },
     weather: {
