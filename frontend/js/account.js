@@ -1,66 +1,111 @@
-// Личный кабинет: профиль и история бронирований.
-// Личный кабинет.
-async function accountInit() {  // личный кабинет
-  const host = $("#account-bookings");  // блок билетов в кабинете
-  if (!host) return;  // блока нет — на этой странице список не нужен
-  const token = localStorage.getItem(tokenKey);  // прочитать сохранённый токен, если пользователь уже входил
-  if (!token) {  // токена нет — кабинет не показываем
-    location.replace("/auth");  // сразу открыть страницу входа
-    return;  // дальше рисовать нечего
-  }  // конец блока
-  try {  // начать попытку, ошибку поймаем ниже
-    const [me, items] = await Promise.all([authMe(), getBookings()]);  // одновременно спросить «кто я» и список броней
-    const user = me.user || {};  // данные пользователя или пустой объект
-    $("#profile-name").textContent = user.name || "Путешественник WayGo";  // имя в шапке профиля
-    $("#profile-email").textContent = user.email || "";  // почта под именем
-    $("#profile-avatar").textContent = (user.name || "W").trim().charAt(0).toLocaleUpperCase("ru-RU");  // первая буква имени в аватаре
-    $("#profile-booking-count").textContent = items.length;  // сколько билетов
-    $("#profile-member-since").textContent = "Активен";  // короткая подпись статуса аккаунта
-    if (user.is_admin) {  // это администратор
-      const actions = $(".profile-actions");  // ряд кнопок профиля
-      if (actions && !$("#admin-panel-link")) {  // кнопки есть и ссылки в панель ещё нет
-        actions.insertAdjacentHTML("beforeend", '<a class="button button-outline" id="admin-panel-link" href="/admin">База данных →</a>');  // добавить кнопку перехода в панель базы
-      }  // конец блока
-    }  // конец блока
-    if (!items.length) {  // броней нет
-      host.innerHTML = [  // вставить маршрут, цену, кнопку места и блок погоды
-        `<div class="account-empty">`,  // пустое состояние кабинета
-        `<span class="account-empty-icon">✈</span>`,  // значок самолёта
-        `<h3>Пока нет бронирований</h3>`,  // заголовок пустого списка
-        `<p>Самое время запланировать первую поездку.</p>`,  // подсказка выбрать маршрут
-        `<a class="button button-primary" href="/catalog">Посмотреть билеты →</a>`,  // кнопка в каталог
-        `</div>`,  // закрыть блок
-      ].join("");  // склеить части HTML без лишних пробелов
-    } else {  // билеты есть
-      host.innerHTML = items.map(b => [  // карточка каждого билета
-        `<article class="ticket-history">`,  // начало карточки билета
-        `<strong>${esc(b.origin)} → ${esc(b.destination)}</strong>`,  // маршрут
-        `<small>${esc(b.date)} · отправление ${esc(b.depart)} · место ${esc(b.seat)}</small>`,  // дата, время отправления и место
-        `<small>${esc(b.transport)} · ${esc(b.carrier)} · бронирование №${b.booking_id}</small>`,  // транспорт, перевозчик и номер брони
-        `<div class="history-price">${money(b.price)}</div>`,  // цена билета
-        `</article>`,  // закрыть карточку
-      ].join("")).join("");  // склеить карточки в одну разметку
-    }  // конец блока
-  } catch (e) {  // если запрос не удался
-    if (e.message.includes("Войдите") || e.message.includes("Сессия")) {  // сессия протухла
-      localStorage.removeItem(tokenKey);  // забыть просроченный токен
-      location.replace("/auth");  // сразу открыть страницу входа
-      return;  // дальше рисовать нечего
-    }  // конец блока
-    host.innerHTML = `<p class="empty-state">${esc(e.message)}</p>`;  // в блоке погоды оставить текст ошибки
-    message($("#account-status"), e.message, "error");  // другая ошибка остаётся на странице
-  }  // конец блока
-  $("#logout-button")?.addEventListener("click", async () => {  // кнопка «Выйти»
-    try {  // начать попытку, ошибку поймаем ниже
-      await authLogout();  // погасить сессию на сервере
-    } catch {  // этот сбой не прерывает остальной сценарий
-      // Выход на сервере мог не пройти — токен в браузере всё равно стираем.
-    }  // конец блока
-    localStorage.removeItem(tokenKey);  // забыть просроченный токен
-    location.replace("/auth");  // сразу открыть страницу входа
-  });  // конец вызова
-}  // конец блока
+async function accountInit() {
+  const host = $("#account-bookings");
+  if (!host) return;
+  const token = localStorage.getItem(tokenKey);
+  if (!token) {
+    location.replace("/auth");
+    return;
+  }
 
-document.addEventListener("DOMContentLoaded", () => {  // когда страница разобрана
-  accountInit();  // запуск страницы
-});  // конец вызова
+  const actions = $(".profile-actions");
+
+  async function loadAccountData() {
+    const [me, items] = await Promise.all([authMe(), getBookings()]);
+    const user = me.user || {};
+    $("#profile-name").textContent = user.name || "Путешественник WayGo";
+    $("#profile-email").textContent = user.email || "";
+    $("#profile-avatar").textContent = (user.name || "W").trim().charAt(0).toLocaleUpperCase("ru-RU");
+    $("#profile-booking-count").textContent = items.length;
+    $("#profile-member-since").textContent = "Активен";
+    if (user.is_admin && actions && !$("#admin-panel-link")) {
+      actions.insertAdjacentHTML("beforeend", '<a class="button button-outline" id="admin-panel-link" href="/admin">База данных →</a>');
+    }
+    if (!items.length) {
+      host.innerHTML = [
+        `<div class="account-empty">`,
+        `<span class="account-empty-icon">✈</span>`,
+        `<h3>Пока нет бронирований</h3>`,
+        `<p>Самое время запланировать первую поездку.</p>`,
+        `<a class="button button-primary" href="/catalog">Посмотреть билеты →</a>`,
+        `</div>`,
+      ].join("");
+    } else {
+      host.innerHTML = items.map(b => [
+        `<article class="ticket-history">`,
+        `<strong>${esc(b.origin)} → ${esc(b.destination)}</strong>`,
+        `<small>${esc(b.date)} · отправление ${esc(b.depart)} · место ${esc(b.seat)}</small>`,
+	`<small>${esc(b.transport)} · ${esc(b.carrier)} · пассажир: ${esc(b.passenger_name)}</small>`,
+        `<div class="history-price">${money(b.price)}</div>`,
+        b.can_cancel
+          ? `<button type="button" class="button button-small button-outline cancel-booking-btn" data-id="${b.booking_id}">Отменить бронь</button>`
+          : `<small class="muted">Отмена недоступна (рейс отправился)</small>`,
+        `</article>`,
+      ].join("")).join("");
+
+      $$(".cancel-booking-btn", host).forEach(btn => {
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          try {
+            await cancelBooking(btn.dataset.id);
+            message($("#account-status"), "Бронирование отменено, место снова свободно.", "success");
+            await loadAccountData();
+          } catch (err) {
+            message($("#account-status"), err.message, "error");
+            btn.disabled = false;
+          }
+        });
+      });
+    }
+  }
+
+  try {
+    await loadAccountData();
+  } catch (e) {
+    if (e.message.includes("Войдите") || e.message.includes("Сессия")) {
+      localStorage.removeItem(tokenKey);
+      location.replace("/auth");
+      return;
+    }
+    host.innerHTML = `<p class="empty-state">${esc(e.message)}</p>`;
+    message($("#account-status"), e.message, "error");
+  }
+
+  $("#logout-button")?.addEventListener("click", async () => {
+    try {
+      await authLogout();
+    } catch {}
+    localStorage.removeItem(tokenKey);
+    location.replace("/auth");
+  });
+
+  $("#logout-all-button")?.addEventListener("click", async () => {
+    try {
+      await authLogoutAll();
+    } catch {}
+    localStorage.removeItem(tokenKey);
+    location.replace("/auth");
+  });
+
+  $("#change-password-form")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const status = $("#password-status");
+    const oldPassword = $("#old-password").value;
+    const newPassword = $("#new-password").value;
+    if (newPassword.trim().length < 8) {
+      message(status, "Новый пароль не может состоять из пробелов (минимум 8 символов).", "error");
+      return;
+    }
+    try {
+      await authChangePassword({ old_password: oldPassword, new_password: newPassword });
+      message(status, "Пароль обновлён. Выполняем вход заново…", "success");
+      localStorage.removeItem(tokenKey);
+      setTimeout(() => location.replace("/auth"), 800);
+    } catch (err) {
+      message(status, err.message, "error");
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  accountInit();
+});

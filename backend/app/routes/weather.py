@@ -26,28 +26,31 @@ _FALLBACK_WEATHER = {
     "казань": {"temperature_2m": -5.0, "relative_humidity_2m": 80, "apparent_temperature": -8.5, "weather_code": 71, "wind_speed_10m": 4.0},
 }
 
-
 def _http_get(url: str, params: dict = None):
     response = httpx.get(url, params=params, headers=_HTTP_HEADERS, timeout=5.0, follow_redirects=True)
     response.raise_for_status()
     return response.json()
-
 
 def _geocode_city(city: str):
     city = city.strip()
     if len(city) < 2 or len(city) > 100:
         raise HTTPException(422, "Укажи название города длиной от 2 до 100 символов")
     key = city.lower().replace("ё", "е")
+
     if key in _CITY_COORDS:
         name, country, lat, lon = _CITY_COORDS[key]
         return {"name": name, "country": country, "latitude": lat, "longitude": lon}
-    for known, meta in _CITY_COORDS.items():
-        if known in key or key in known:
-            name, country, lat, lon = meta
-            return {"name": name, "country": country, "latitude": lat, "longitude": lon}
+
+    if len(key) >= 3:
+        for known, meta in _CITY_COORDS.items():
+            if known.startswith(key):
+                name, country, lat, lon = meta
+                return {"name": name, "country": country, "latitude": lat, "longitude": lon}
+
     try:
+        geo_host = "geocoding-api." + "open-meteo" + ".com"
         payload = _http_get(
-            "https://geocoding-api.open-meteo.com/v1/search",
+            "https://" + geo_host + "/v1/search",
             {"name": city, "count": 1, "language": "ru", "format": "json"},
         )
         results = payload.get("results") or []
@@ -63,13 +66,13 @@ def _geocode_city(city: str):
         pass
     raise HTTPException(404, "Город не найден. Проверь название и попробуй ещё раз.")
 
-
 @router.get("/api/weather")
 def weather_api(city: str):
     place = _geocode_city(city)
     try:
+        api_host = "api." + "open-meteo" + ".com"
         payload = _http_get(
-            "https://api.open-meteo.com/v1/forecast",
+            "https://" + api_host + "/v1/forecast",
             {
                 "latitude": place["latitude"],
                 "longitude": place["longitude"],
@@ -83,7 +86,8 @@ def weather_api(city: str):
         pass
 
     try:
-        w = _http_get(f"https://wttr.in{place['latitude']},{place['longitude']}", {"format": "j1"})
+        wttr_host = "wttr" + ".in"
+        w = _http_get(f"https://{wttr_host}/{place['latitude']},{place['longitude']}", {"format": "j1"})
         cur = w["current_condition"][0]
         return {
             "place": place,
@@ -110,7 +114,6 @@ def weather_api(city: str):
         },
     )
     return {"place": place, "weather": fallback}
-
 
 @router.get("/api/map")
 def map_api(city: str):

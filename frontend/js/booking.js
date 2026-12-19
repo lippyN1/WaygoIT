@@ -1,119 +1,125 @@
-// Бронирование: схема мест и форма пассажира.
-// Выбранное место, номер рейса и его данные — общие для схемы и формы.
-let selectedSeat = null;  // выбранное место, пока пусто
-let selectedTrip = null;  // номер рейса из адреса
-let selectedTripData = null;  // данные этого рейса
+let selectedSeat = null;
+let selectedTrip = null;
+let selectedTripData = null;
 
-// Страница выбора места.
-async function bookingInit() {  // страница выбора места
-  const map = $("#seat-map");  // схема мест
-  if (!map) return;  // схемы нет — это не страница бронирования
-  const params = new URLSearchParams(location.search);  // параметры адреса, например ?city=Казань
-  selectedTrip = params.get("trip");  // номер рейса из ?trip=
-  if (selectedTrip) {  // рейс в адресе указан
-    try {  // начать попытку, ошибку поймаем ниже
-      selectedTripData = await getTrip(selectedTrip);  // сохранить данные рейса
-      $("#booking-route-hint").textContent = `${selectedTripData.origin} → ${selectedTripData.destination} · ${selectedTripData.date}`;  // подписать маршрут и дату над схемой
-      $("#selected-price").textContent = money(selectedTripData.price);  // показать цену выбранного рейса
-      const wh = $("#booking-weather-title");  // заголовок погоды на странице брони
-      const ws = $("#booking-weather-summary");  // короткая строка прогноза
-      if (wh) wh.textContent = `Погода в ${selectedTripData.destination}`;  // подписать город прибытия
-      if (ws) {  // строка прогноза на странице есть
-        try {  // начать попытку, ошибку поймаем ниже
-          await renderWeatherMap(selectedTripData.destination, { summary: ws });  // подставить короткий прогноз, карту здесь не рисуем отдельно
-        } catch (err) {  // запрос не удался, дальше обработаем ошибку
-          ws.textContent = "Прогноз сейчас недоступен. Попробуй открыть карту и погоду.";  // если прогноз не пришёл — короткая фраза
-        }  // конец блока
-      }  // конец блока
-      const data = await getSeats(selectedTrip);  // заново спросить, какие места свободны
-      map.innerHTML = data.seats.map(s => {  // нарисовать кнопку на каждое место
-        const label = s.occupied  // подпись кнопки зависит от того, занято ли место
-          ? "disabled aria-label='Место занято'"  // занятое место выключено
-          : `aria-label="Выбрать место ${s.seat}"`;  // свободное место можно выбрать
-        return `<button type="button" class="seat" data-seat="${s.seat}" ${label}>${s.seat}</button>`;  // кнопка с номером места
-      }).join("");  // склеить куски разметки
-      $$(".seat:not(:disabled)", map).forEach(b => {  // повесить клик только на свободные места
-        b.addEventListener("click", () => {  // клик выбирает это место
-          $$(".seat", map).forEach(x => x.classList.remove("selected"));  // снять выделение с остальных
-          b.classList.add("selected");  // подсветить нажатое место
-          selectedSeat = b.dataset.seat;  // запомнить номер места
-          $("#selected-seat").textContent = selectedSeat;  // показать номер рядом с ценой
-        });  // конец вызова
-      });  // конец вызова
-    } catch (e) {  // если запрос не удался
-      map.innerHTML = `<p class="empty-state">${esc(e.message)}</p>`;  // рейс или места не загрузились
-    }  // конец блока
-  }  // конец блока
-  $("#booking-form")?.addEventListener("submit", async e => {  // отправка формы бронирования
-    e.preventDefault();  // отменить обычную отправку формы
-    const status = $("#booking-message");  // строка результата брони
-    if (!localStorage.getItem(tokenKey)) {  // человек не вошёл
-      message(status, "Сначала войди или зарегистрируйся.", "error");  // попросить войти
-      setTimeout(() => location.href = "/auth", 900);  // через мгновение открыть страницу входа
-      return;  // дальше рисовать нечего
-    }  // конец блока
-    if (!selectedTripData) {  // рейс не выбран
-      message(status, "Сначала выбери маршрут в каталоге.", "error");  // попросить выбрать маршрут
-      return;  // дальше рисовать нечего
-    }  // конец блока
-    if (!selectedSeat) {  // место не выбрано
-      message(status, "Выбери свободное место на схеме.", "error");  // попросить выбрать место
-      return;  // дальше рисовать нечего
-    }  // конец блока
-    try {  // начать попытку, ошибку поймаем ниже
-      const r = await createBooking({  // создать бронь на сервере
-        trip_id: Number(selectedTrip),  // номер рейса числом
-        seat: selectedSeat,  // выбранное место
-        passenger_name: $("#passenger-name").value.trim(),  // имя пассажира без краевых пробелов
-      });  // конец вызова
-      message(status, `Бронирование №${r.booking.id} создано. Оплата не требуется в демо-версии.`, "success");  // сообщить номер брони
-      await renderBookings();  // обновить список своих билетов
-      const b = map.querySelector(`[data-seat="${selectedSeat}"]`);  // кнопка только что занятого места
-      if (b) {  // кнопка на схеме нашлась
-        b.disabled = true;  // выключить место: его уже нельзя выбрать
-        b.classList.remove("selected");  // снять подсветку
-      }  // конец блока
-      selectedSeat = null;  // сбросить выбор
-      $("#selected-seat").textContent = "Не выбрано";  // в сводке снова «не выбрано»
-    } catch (err) {  // запрос не удался, дальше обработаем ошибку
-      message(status, err.message, "error");  // показать текст ошибки
-      if (err.message.includes("занято")) {  // место успели занять раньше
-        const data = await getSeats(selectedTrip);  // заново спросить, какие места свободны
-        const b = map.querySelector(`[data-seat="${selectedSeat}"]`);  // кнопка только что занятого места
-        if (b) b.disabled = true;  // выключить кнопку занятого места
-      }  // конец блока
-    }  // конец блока
-  });  // конец вызова
-  await renderBookings();  // обновить список своих билетов
-}  // конец блока
+async function bookingInit() {
+  const map = $("#seat-map");
+  if (!map) return;
 
-// Список своих билетов на странице брони.
-async function renderBookings() {  // список своих билетов на странице брони
-  const host = $("#my-bookings");  // блок списка билетов
-  if (!host) return;  // блока нет — на этой странице список не нужен
-  if (!localStorage.getItem(tokenKey)) {  // человек не вошёл
-    host.innerHTML = '<p class="muted">Войди, чтобы увидеть свои бронирования.</p><a class="text-link" href="/auth">Войти →</a>';  // вместо списка — ссылка на вход
-    return;  // дальше рисовать нечего
-  }  // конец блока
-  try {  // начать попытку, ошибку поймаем ниже
-    const items = await getBookings();  // билеты текущего пользователя
-    if (!items.length) {  // броней нет
-      host.innerHTML = '<p class="muted">Пока нет билетов. Самое время выбрать маршрут!</p><a class="text-link" href="/catalog">Найти билет →</a>';  // предложить открыть каталог
-      return;  // дальше рисовать нечего
-    }  // конец блока
-    host.innerHTML = items.map(b => [  // карточка каждого билета
-      `<article class="ticket-history">`,  // начало карточки билета
-      `<strong>${esc(b.origin)} → ${esc(b.destination)}</strong>`,  // маршрут
-      `<small>${esc(b.date)} · ${esc(b.depart)} · место ${esc(b.seat)}</small>`,  // дата, время и место
-      `<small>${esc(b.transport)} · ${esc(b.carrier)} · бронирование №${b.booking_id}</small>`,  // транспорт, перевозчик и номер брони
-      `<div class="history-price">${money(b.price)}</div>`,  // цена билета
-      `</article>`,  // закрыть карточку
-    ].join("")).join("");  // склеить карточки в одну разметку
-  } catch (e) {  // если запрос не удался
-    host.innerHTML = `<p class="muted">${esc(e.message)}</p>`;  // ошибка запроса списка
-  }  // конец блока
-}  // конец блока
+  const form = $("#booking-form");
 
-document.addEventListener("DOMContentLoaded", () => {  // когда страница разобрана
-  bookingInit();  // запуск страницы
-});  // конец вызова
+  async function renderSeatMap() {
+    const data = await getSeats(selectedTrip);
+    map.style.gridTemplateColumns = `repeat(${data.columns || 6}, minmax(44px, 1fr))`;
+    map.innerHTML = data.seats.map(s => {
+      const label = s.occupied
+        ? "disabled aria-label='Место занято'"
+        : `aria-label="Выбрать место ${s.seat}"`;
+      return `<button type="button" class="seat" data-seat="${s.seat}" ${label}>${s.seat}</button>`;
+    }).join("");
+    $$(".seat:not(:disabled)", map).forEach(b => {
+      b.addEventListener("click", () => {
+        $$(".seat", map).forEach(x => x.classList.remove("selected"));
+        b.classList.add("selected");
+        selectedSeat = b.dataset.seat;
+        $("#selected-seat").textContent = selectedSeat;
+      });
+    });
+  }
+
+  const params = new URLSearchParams(location.search);
+  selectedTrip = params.get("trip");
+  if (selectedTrip) {
+    try {
+      selectedTripData = await getTrip(selectedTrip);
+      $("#booking-route-hint").textContent = `${selectedTripData.origin} → ${selectedTripData.destination} · ${selectedTripData.date} (${selectedTripData.transport}, мест: ${selectedTripData.capacity || 36})`;
+      $("#selected-price").textContent = money(selectedTripData.price);
+      const wh = $("#booking-weather-title");
+      const ws = $("#booking-weather-summary");
+      if (wh) wh.textContent = `Погода в ${selectedTripData.destination}`;
+      if (ws) {
+        try {
+          await renderWeatherMap(selectedTripData.destination, { summary: ws });
+        } catch {
+          ws.textContent = "Прогноз сейчас недоступен. Попробуй открыть карту и погоду.";
+        }
+      }
+      await renderSeatMap();
+    } catch (e) {
+      map.innerHTML = `<p class="empty-state">${esc(e.message)}</p>`;
+    }
+  }
+
+  form?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const status = $("#booking-message");
+    if (!localStorage.getItem(tokenKey)) {
+      message(status, "Сначала войди или зарегистрируйся.", "error");
+      setTimeout(() => location.href = "/auth", 900);
+      return;
+    }
+    if (!selectedTripData) {
+      message(status, "Сначала выбери маршрут в каталоге.", "error");
+      return;
+    }
+    if (!selectedSeat) {
+      message(status, "Выбери свободное место на схеме.", "error");
+      return;
+    }
+    const passengerName = $("#passenger-name").value.trim();
+    if (passengerName.length < 2) {
+      message(status, "Укажи имя и фамилию пассажира (минимум 2 символа).", "error");
+      return;
+    }
+    try {
+      const r = await createBooking({
+        trip_id: Number(selectedTrip),
+        seat: selectedSeat,
+        passenger_name: passengerName,
+      });
+      message(status, `Бронирование создано. Оплата не требуется в демо-версии.`, "success");
+      await renderBookings();
+      selectedSeat = null;
+      $("#selected-seat").textContent = "Не выбрано";
+      await renderSeatMap();
+    } catch (err) {
+      message(status, err.message, "error");
+      if (err.message.includes("занято")) {
+        selectedSeat = null;
+        $("#selected-seat").textContent = "Не выбрано";
+        await renderSeatMap();
+      }
+    }
+  });
+  await renderBookings();
+}
+
+async function renderBookings() {
+  const host = $("#my-bookings");
+  if (!host) return;
+  if (!localStorage.getItem(tokenKey)) {
+    host.innerHTML = '<p class="muted">Войди, чтобы увидеть свои бронирования.</p><a class="text-link" href="/auth">Войти →</a>';
+    return;
+  }
+  try {
+    const items = await getBookings();
+    if (!items.length) {
+      host.innerHTML = '<p class="muted">Пока нет билетов. Самое время выбрать маршрут!</p><a class="text-link" href="/catalog">Найти билет →</a>';
+      return;
+    }
+    host.innerHTML = items.map(b => [
+      `<article class="ticket-history">`,
+      `<strong>${esc(b.origin)} → ${esc(b.destination)}</strong>`,
+      `<small>${esc(b.date)} · ${esc(b.depart)} · место ${esc(b.seat)}</small>`,
+      `<small>${esc(b.transport)} · ${esc(b.carrier)} · бронирование №${b.booking_id}</small>`,
+      `<div class="history-price">${money(b.price)}</div>`,
+      `</article>`,
+    ].join("")).join("");
+  } catch (e) {
+    host.innerHTML = `<p class="muted">${esc(e.message)}</p>`;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  bookingInit();
+});

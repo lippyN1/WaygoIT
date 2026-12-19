@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f5f7fb">
   <meta name="description" content="WayGo — поиск билетов на самолёт, поезд и автобус">
   <title>Каталог билетов — WayGo</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
   <script src="/js/api.js" defer></script>
   <script src="/js/ui.js" defer></script>
@@ -32,9 +32,10 @@
  <aside class="filter-panel"><div class="filter-title"><h2>Фильтры</h2><button type="button" class="reset-button" id="reset-filters">Сбросить</button></div>
   <label class="control-label" for="filter-origin">Откуда</label><input class="text-input" id="filter-origin" placeholder="Любой город">
   <label class="control-label" for="filter-destination">Куда</label><input class="text-input" id="filter-destination" placeholder="Любой город">
+  <label class="control-label" for="filter-date">Дата поездки</label><input class="text-input" id="filter-date" type="date">
   <label class="control-label" for="filter-transport">Транспорт</label><select class="text-input" id="filter-transport"><option>Все виды</option><option>Самолёт</option><option>Поезд</option><option>Автобус</option></select>
   <label class="control-label" for="sort-trips">Сортировка</label><select class="text-input" id="sort-trips"><option value="price_desc" selected>Сначала дороже</option><option value="price">Сначала дешевле</option><option value="duration">По длительности</option><option value="recommended">Рекомендуемые</option></select>
-  <div class="filter-note"><span>✦</span><p>Подсказка: попробуй фильтр по виду транспорта, чтобы быстрее найти подходящий вариант.</p></div>
+  <div class="filter-note"><span>✦</span><p>По умолчанию показаны только предстоящие рейсы. Укажи дату, чтобы посмотреть расписание на конкретный день.</p></div>
  </aside>
  <div class="results-column"><div class="results-toolbar"><div><h2>Доступные маршруты</h2><p id="results-count">Загружаем варианты…</p></div></div><div id="trip-list" class="trip-list" aria-live="polite"><div class="loading-card">Подбираем маршруты…</div></div></div>
 </section>

@@ -1,36 +1,49 @@
-from fastapi import APIRouter  # группа адресов
-from fastapi.responses import FileResponse  # ответ сервера готовым файлом (HTML-страницей)
+from fastapi import APIRouter
+from fastapi.responses import FileResponse
 
-from ..config import FRONTEND_DIR  # папка frontend — единственный источник страниц
+from .. import config
 
-router = APIRouter()  # группа адресов HTML-страниц
+router = APIRouter()
 
-PAGES = {"home": "index.html", "catalog": "catalog.html", "ticket": "ticket.html",  # какое имя страницы какому HTML-файлу соответствует
-         "booking": "booking.html", "contacts": "contacts.html", "auth": "auth.html", "explore": "explore.html", "account": "account.html", "admin": "admin.html"}
+def _page(name: str):
+    return FileResponse(config.FRONTEND_DIR / name)
 
-def page(name):  # найти HTML по короткому имени и отдать его браузеру
-    return FileResponse(FRONTEND_DIR / PAGES[name])  # например name="home" → файл frontend/index.html
+@router.get("/")
+def home():
+    return _page("index.html")
 
-@router.get("/", include_in_schema=False)  # адрес / ; в схему OpenAPI эту страницу не включаем
-def home(): return page("home")  # главная страница
-@router.get("/catalog", include_in_schema=False)  # адрес каталога рейсов
-def catalog(): return page("catalog")  # страница со списком и фильтрами
-@router.get("/ticket", include_in_schema=False)  # адрес карточки одного рейса
-def ticket_page(): return page("ticket")  # страница подробностей билета
-@router.get("/booking", include_in_schema=False)  # адрес выбора места
-def booking_page(): return page("booking")  # страница бронирования
-@router.get("/explore", include_in_schema=False)  # адрес карты и погоды
-def explore_page(): return page("explore")  # страница «исследовать город»
-@router.get("/contacts", include_in_schema=False)  # адрес формы обратной связи
-def contacts_page(): return page("contacts")  # страница контактов
-@router.get("/auth", include_in_schema=False)  # адрес входа и регистрации
-def auth_page(): return page("auth")  # страница авторизации
-@router.get("/account", include_in_schema=False)  # адрес личного кабинета
-def account_page(): return page("account")  # страница профиля и своих билетов
-@router.get("/profile", include_in_schema=False)  # запасной адрес того же кабинета
-def profile_page(): return page("account")  # /profile открывает тот же account.html
-@router.get("/admin", include_in_schema=False)  # адрес панели администратора
-def admin_page(): return page("admin")  # страница просмотра базы
+@router.get("/catalog")
+def catalog():
+    return _page("catalog.html")
 
-@router.get("/health")  # служебная проверка, что сервер жив
-def health(): return {"status":"ok","service":"WayGo"}  # короткий JSON: статус и имя сервиса
+@router.get("/ticket")
+def ticket():
+    return _page("ticket.html")
+
+@router.get("/booking")
+def booking():
+    return _page("booking.html")
+
+@router.get("/explore")
+def explore():
+    return _page("explore.html")
+
+@router.get("/contacts")
+def contacts():
+    return _page("contacts.html")
+
+@router.get("/auth")
+def auth_page():
+    return _page("auth.html")
+
+@router.get("/account")
+def account_page():
+    return _page("account.html")
+
+@router.get("/admin")
+def admin_page():
+    return _page("admin.html")
+
+@router.get("/api/health")
+def health():
+    return {"ok": True}
